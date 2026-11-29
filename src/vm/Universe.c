@@ -115,7 +115,8 @@ static
 #endif
 pHashmap globals_dictionary=NULL;
 #ifdef USE_YK
-uint64_t globals_version=0;
+uint64_t idempotent_get_global_version=0;
+uint64_t idempotent_block_class_version=0;
 #endif
 
 ///////////////////////////////////
@@ -579,11 +580,34 @@ pVMArray Universe_new_array_from_argv(int argc, const char** argv) {
 }
 
 
+#ifdef USE_YK
+#define NOOPT_VAL(X) asm volatile("" : "+r,m"(X) : : "memory");
+
+// The result of this function depends only on `number_of_arguments` and
+// `globals_dictionary`. `globals_dictionary` only changes in
+// `Universe_set_global`, which bumps `idempotent_block_class_version` on
+// every call.
+__attribute__((yk_idempotent, noinline))
+static uintptr_t idempotent_block_class(uintptr_t number_of_arguments,
+                                        uint64_t version) {
+    NOOPT_VAL(number_of_arguments);
+    NOOPT_VAL(version);
+    return (uintptr_t)Universe_get_block_class_with_args(
+        (int64_t)number_of_arguments);
+}
+#endif
+
 pVMBlock Universe_new_block(pVMMethod method, pVMFrame context, int64_t arguments) {
     // Allocate a new block and set its class to be the block class
     pVMBlock result = VMBlock_new(method, context);
+#ifdef USE_YK
+    SEND((pVMObject)result, set_class,
+         (pVMClass)idempotent_block_class(yk_promote((uintptr_t)arguments),
+                                          yk_promote(idempotent_block_class_version)));
+#else
     SEND((pVMObject)result, set_class,
          Universe_get_block_class_with_args(arguments));
+#endif
     
     // Return the freshly allocated block
     return result;
@@ -800,7 +824,8 @@ void Universe_set_global(pVMSymbol name, pVMObject value) {
     // Insert the given value into the dictionary of globals
 #ifdef USE_YK
     if(Universe_has_global(name))
-        globals_version++;
+        idempotent_get_global_version++;
+    idempotent_block_class_version++;
 #endif
     SEND(globals_dictionary, put, name, value);
 }

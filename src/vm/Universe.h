@@ -115,7 +115,7 @@ pVMObject     Universe_get_global(pVMSymbol);
 void          Universe_set_global(pVMSymbol, pVMObject);
 bool          Universe_has_global(pVMSymbol);
 #ifdef USE_YK
-extern uint64_t globals_version;
+extern uint64_t idempotent_get_global_version;
 #endif
 
 pVMClass      Universe_get_block_class(void);

@@ -244,7 +244,7 @@ static void do_push_global(size_t bytecode_index) {
     // Get the global from the Universe
 #ifdef USE_YK
     pHashmapElem elem = idempotent_get_global(yk_promote(global_name),
-                                              yk_promote(globals_version));
+                                              yk_promote(idempotent_get_global_version));
     pVMObject global = elem ? elem->value : Universe_get_global(global_name);
 #else
     pVMObject global = Universe_get_global(global_name);
